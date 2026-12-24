@@ -1,6 +1,6 @@
 # Cuddly Chat for Android
 
-A native Kotlin + Jetpack Compose chat client scaffold with a Material 3 interface, Firestore real-time message stream, anonymous Firebase sign-in, and Firebase Cloud Messaging notification handling.
+A native Kotlin + Jetpack Compose chat client with a Material 3 interface, Firestore real-time message stream, anonymous Firebase sign-in, and Firebase Cloud Messaging notifications.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ The app opens in local preview mode without Firebase. Messages typed in preview 
    - Root: `id("com.google.gms.google-services") version "4.4.2" apply false`
    - App: `id("com.google.gms.google-services")`
 5. Enable **Authentication → Anonymous** and **Cloud Firestore** in Firebase.
-6. Add `android:name=".CuddlyChatApplication"` to the `<application>` element in the manifest.
+6. The manifest already registers `.CuddlyChatApplication`.
 7. Rebuild and install.
 
 ### Firestore layout
@@ -55,16 +55,29 @@ service cloud.firestore {
 }
 ```
 
-## Push notifications
+## Deploy push notifications
 
-The Firebase Messaging service receives FCM notifications and displays Android notifications. The app stores each signed-in user's FCM token under `users/{uid}`.
+The Android Firebase Messaging service receives notifications and registers each device token at `users/{uid}.fcmToken`. A Cloud Function sends a push to the other registered users whenever a message is added to a room.
 
-**Sending push notifications requires trusted server-side code** (for example, a Firebase Cloud Function triggered when a new message is created). Never place Firebase service-account credentials in the Android app. Configure notification permission on Android 13+ and test on a physical device.
+1. Install the [Firebase CLI](https://firebase.google.com/docs/cli) and sign in.
+2. In the Firebase console, enable the Blaze plan if required for Cloud Functions deployment, and create a Firestore database.
+3. From this `android-chat/` directory, install the function dependencies:
+   ```bash
+   cd functions
+   npm install
+   cd ..
+   ```
+4. Deploy the function:
+   ```bash
+   firebase deploy --only functions --project YOUR_FIREBASE_PROJECT_ID
+   ```
+
+Never put service-account credentials in the Android app or commit them to this repository. The function uses the Firebase Admin SDK's managed runtime credentials.
 
 ## Current scope
 
 - One general room, real-time Firestore updates when Firebase is configured.
 - Anonymous sign-in for development.
 - Local preview mode when Firebase is not configured.
-- FCM notification receiver and token registration hook.
-- No production user directory, private conversations, media upload, end-to-end encryption, or server-side notification sender yet.
+- FCM device-token registration, Android notification receiver, and Firestore-triggered push sender.
+- No production user directory, private conversations, media upload, or end-to-end encryption yet.
