@@ -1,14 +1,13 @@
 package com.arafat.cuddlychat
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -36,9 +35,7 @@ class ChatViewModel : ViewModel() {
     private var auth: FirebaseAuth? = null
     private var firestore: FirebaseFirestore? = null
 
-    init {
-        connectFirebaseIfConfigured()
-    }
+    init { connectFirebaseIfConfigured() }
 
     private fun connectFirebaseIfConfigured() {
         try {
@@ -49,10 +46,13 @@ class ChatViewModel : ViewModel() {
             auth = FirebaseAuth.getInstance()
             firestore = FirebaseFirestore.getInstance()
             val currentAuth = auth ?: return
-            if (currentAuth.currentUser != null) startListening(currentAuth.currentUser!!.uid)
-            else currentAuth.signInAnonymously().addOnSuccessListener {
-                it.user?.uid?.let(::startListening)
-            }.addOnFailureListener { _status.value = "Firebase sign-in failed" }
+            if (currentAuth.currentUser != null) {
+                startListening(currentAuth.currentUser!!.uid)
+            } else {
+                currentAuth.signInAnonymously().addOnSuccessListener {
+                    it.user?.uid?.let(::startListening)
+                }.addOnFailureListener { _status.value = "Firebase sign-in failed" }
+            }
         } catch (_: Exception) {
             _status.value = "Preview mode • Add Firebase configuration"
         }
@@ -60,6 +60,11 @@ class ChatViewModel : ViewModel() {
 
     private fun startListening(uid: String) {
         _status.value = "Connected • General chat"
+        FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+            firestore?.collection("users")?.document(uid)?.set(
+                mapOf("fcmToken" to token), com.google.firebase.firestore.SetOptions.merge()
+            )
+        }
         registration = firestore?.collection("rooms")?.document("general")
             ?.collection("messages")?.orderBy("createdAt")
             ?.addSnapshotListener { snapshot, error ->
